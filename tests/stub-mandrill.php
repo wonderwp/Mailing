@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
 if (!class_exists('Mandrill', false)) {
     class Mandrill
     {

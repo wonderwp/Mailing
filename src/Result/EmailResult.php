@@ -136,6 +136,21 @@ class EmailResult extends Result
     }
 
     /**
+     * Only what a browser may see: the code, the data and the message key. The raw provider
+     * response, the error and the mailer instance can carry recipients, the subject and the whole
+     * message body (MAIL-002); they stay server side, through getResponse(), getError() and
+     * getMailerInstance().
+     */
+    public function jsonSerialize(): mixed
+    {
+        return [
+            'code'   => $this->code,
+            'data'   => $this->data,
+            'msgKey' => $this->msgKey,
+        ];
+    }
+
+    /**
      * @param MailerInterface $mailerInstance
      * @return EmailResult
      */
