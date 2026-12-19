@@ -31,20 +31,22 @@ abstract class AbstractEmailException extends Exception implements JsonSerializa
         return $this->details;
     }
 
-    /** @inheritdoc */
+    /**
+     * Only the message, the code, the scalar details and the exception type: a WP_Error or a
+     * provider payload stored in $details can carry the whole failed email (recipients, subject,
+     * body), so objects and arrays are never serialized here (MAIL-002). Use getDetails() server side
+     * for the full details.
+     */
     public function jsonSerialize(): mixed
     {
-        $vars            = get_object_vars($this);
-        $unnecessaryArgs = ['file', 'line', 'xdebug_message'];
-        foreach ($unnecessaryArgs as $arg) {
-            if (isset($vars[$arg])) {
-                unset($vars[$arg]);
-            }
-        }
-        $frags        = explode('\\', get_called_class());
-        $vars['type'] = 'Mailing/' . end($frags);
+        $frags = explode('\\', static::class);
 
-        return $vars;
+        return [
+            'message' => $this->getMessage(),
+            'code'    => $this->getCode(),
+            'details' => array_values(array_filter($this->details, 'is_scalar')),
+            'type'    => 'Mailing/' . end($frags),
+        ];
     }
 
     /**
