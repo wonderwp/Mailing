@@ -32,6 +32,10 @@ interface MailerInterface
     public function setFrom($email, $name = "");
 
     /**
+     * Security: never pass a visitor-supplied address here. A recipient chosen by a visitor turns
+     * the site into a spam relay. Addresses are sanitized (line breaks and separators removed),
+     * not validated: check them with is_email() first.
+     *
      * @param string $email
      * @param string $name
      *
@@ -59,6 +63,9 @@ interface MailerInterface
     public function setTo(array $tos);
 
     /**
+     * Security: use an address of the site. A visitor's address belongs here (after is_email()),
+     * never in setFrom(): putting it there usurps the visitor and fails DMARC.
+     *
      * @param string $email
      * @param string $name
      *
@@ -74,6 +81,8 @@ interface MailerInterface
     //Ccs
 
     /**
+     * Security: never pass a visitor-supplied address here (see addTo()).
+     *
      * @param string $email
      * @param string $name
      *
@@ -103,6 +112,8 @@ interface MailerInterface
     //Bccs
 
     /**
+     * Security: never pass a visitor-supplied address here (see addTo()).
+     *
      * @param string $email
      * @param string $name
      *
@@ -135,6 +146,9 @@ interface MailerInterface
     public function getBody();
 
     /**
+     * Security: the body is sent as given. Escape every visitor value inserted in an HTML body
+     * (esc_html(), esc_url(), esc_attr()).
+     *
      * @param $body
      *
      * @return static
