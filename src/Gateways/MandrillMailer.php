@@ -15,9 +15,27 @@ class MandrillMailer extends AbstractMailer
     public function __construct($apiKey)
     {
         parent::__construct();
+        if (!class_exists(\Mandrill::class)) {
+            throw new \LogicException('MandrillMailer needs the mandrill/mandrill package: composer require mandrill/mandrill');
+        }
         if (empty($this->mandrill)) {
             $this->mandrill = new \Mandrill($apiKey);
         }
+    }
+
+    /**
+     * The Mandrill client keeps the API key in a public property (public $apikey): hide it from
+     * print_r(), var_dump() and debug loggers, which also walk through EmailResult::getMailerInstance().
+     *
+     * @return array
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'to'       => $this->to,
+            'subject'  => $this->subject,
+            'mandrill' => '[Mandrill client, API key hidden]',
+        ];
     }
 
     /** @inheritDoc */
@@ -34,12 +52,7 @@ class MandrillMailer extends AbstractMailer
 
             $jsonPayLoad = $this->computeJsonPayload($opts);
 
-            $endPointUrl = '/messages/send';
-
-            $body = $this->getBody();
-            if (strpos($body, 'template::') !== false) {
-                $endPointUrl = '/messages/send-template';
-            }
+            $endPointUrl = !empty($jsonPayLoad['template_name']) ? '/messages/send-template' : '/messages/send';
 
             $res = $this->mandrill->call($endPointUrl, $jsonPayLoad);
 
@@ -83,28 +96,34 @@ class MandrillMailer extends AbstractMailer
     public function computeJsonPayload($opts)
     {
 
-        $body     = $this->getBody();
+        $body     = (string)$this->getBody();
         $template = null;
-        if (strpos($body, 'template::') !== false) {
-            $template = str_replace('template::', '', $body);
+        // Only a body that *is* a template reference selects a template: a visitor-written
+        // "see template::x" in the middle of a message must not swap it out silently (MAIL-003).
+        if (str_starts_with($body, 'template::')) {
+            $template = substr($body, strlen('template::'));
             $body     = null;
         }
+        $isHtml = $body !== null && $this->isHtmlBody();
 
         $defaultOpts = [
-            'key'     => $this->mandrill->apikey,
             'message' =>
                 [
-                    'html'                => $body,
-                    'text'                => $this->getAltBody(),
+                    // No 'key' here: Mandrill::call() adds it itself at the real HTTP call, so this
+                    // public payload never carries the secret (MAIL-005).
+                    'html'                => $isHtml ? $body : null,
+                    'text'                => $isHtml ? $this->getAltBody() : $body,
                     'subject'             => $this->getSubject(),
                     'to'                  => [], //set further down
                     'important'           => false,
-                    'track_opens'         => true,
-                    'track_clicks'        => true,
+                    // Off by default: tracking rewrites every link (tokens included) and adds an
+                    // open pixel without the visitor's consent. Opt back in per email through $opts (MAIL-008).
+                    'track_opens'         => false,
+                    'track_clicks'        => false,
                     'auto_text'           => true,
                     'auto_html'           => false,
                     'inline_css'          => true,
-                    'url_strip_qs'        => false,
+                    'url_strip_qs'        => true,
                     'preserve_recipients' => null,
                     'view_content_link'   => null,
                     //'bcc_address' => 'message.bcc_address@example.com',
@@ -207,10 +226,31 @@ class MandrillMailer extends AbstractMailer
                 ];
             }
         }
+        //Copies: Mandrill has no separate cc/bcc field, they are sent as "to" entries of that type.
+        if (!empty($this->cc)) {
+            foreach ($this->cc as $cc) {
+                $defaultOpts['message']['to'][] = [
+                    'email' => $cc[0],
+                    'name'  => $cc[1],
+                    'type'  => 'cc',
+                ];
+            }
+        }
+        if (!empty($this->bcc)) {
+            foreach ($this->bcc as $bcc) {
+                $defaultOpts['message']['to'][] = [
+                    'email' => $bcc[0],
+                    'name'  => $bcc[1],
+                    'type'  => 'bcc',
+                ];
+            }
+        }
 
         //reply to
         if (!empty($this->replyTo)) {
-            $defaultOpts['message']['headers']['Reply-To'] = $this->replyTo[0];
+            $defaultOpts['message']['headers']['Reply-To'] = !empty($this->replyTo[1])
+                ? sprintf('%s <%s>', $this->replyTo[1], $this->replyTo[0])
+                : $this->replyTo[0];
         }
 
         $payload = array_merge_recursive_distinct($defaultOpts, $opts);
@@ -245,7 +285,7 @@ class MandrillMailer extends AbstractMailer
     protected function correctEncoding($str)
     {
         if (is_string($str) && !preg_match('!!u', $str)) {
-            $str = utf8_encode($str);
+            $str = mb_convert_encoding($str, 'UTF-8', 'ISO-8859-1');
         }
 
         return $str;
