@@ -190,10 +190,10 @@ abstract class AbstractMailer implements MailerInterface
             if (is_array($bcc)) {
                 $mail = $bcc[0];
                 $name = !empty($bcc[1]) ? $bcc[1] : '';
-                $this->addCc($mail, $name);
+                $this->addBcc($mail, $name);
             } else {
                 //string so just mail
-                $this->addCc($bcc, '');
+                $this->addBcc($bcc, '');
             }
         }
 
