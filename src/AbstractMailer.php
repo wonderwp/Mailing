@@ -251,8 +251,21 @@ abstract class AbstractMailer implements MailerInterface
     /** @inheritdoc */
     public function addAttachment($path, $filename = null)
     {
-        // TO DO: Implement addAttachement() method.
+        if (!empty($filename)) {
+            $this->attachments[$filename] = $path;
+        } else {
+            $this->attachments[] = $path;
+        }
+
         return $this;
+    }
+
+    /**
+     * @return array
+     */
+    public function getAttachments()
+    {
+        return $this->attachments;
     }
 
     /** @inheritdoc */
