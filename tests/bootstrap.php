@@ -21,6 +21,7 @@ if ($autoload === null) {
 }
 
 require_once __DIR__ . '/stub-mandrill.php';
+require_once __DIR__ . '/stub-wordpress.php';
 require_once $autoload;
 
 spl_autoload_register(static function (string $class): void {

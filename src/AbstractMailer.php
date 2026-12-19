@@ -28,6 +28,12 @@ abstract class AbstractMailer implements MailerInterface
     /** @var array */
     protected $headers = [];
 
+    /** @var bool|null true: HTML, false: plain text, null: guessed from the start of the body */
+    protected $isHtml = null;
+
+    /** @var array */
+    protected $attachments = [];
+
     /**
      * Resets the class properties.
      */
@@ -48,13 +54,46 @@ abstract class AbstractMailer implements MailerInterface
         $this->to      = [];
         $this->subject = null;
         $this->body    = null;
+        $this->altBody = null;
         $this->headers = [];
 
-        $this->cc   = [];
-        $this->bcc  = [];
-        $this->from = [];
+        $this->cc      = [];
+        $this->bcc     = [];
+        $this->from    = [];
+        $this->replyTo = [];
+        $this->isHtml  = null;
+
+        $this->attachments = [];
 
         return $this;
+    }
+
+    /**
+     * Declares the body format. Prefer this over the automatic guess: the guess only looks at the
+     * start of the body, so a "<body" typed by a visitor in the middle of a text body never
+     * switches the format (see isHtmlBody()).
+     *
+     * @return static
+     */
+    public function setIsHtml(?bool $isHtml)
+    {
+        $this->isHtml = $isHtml;
+
+        return $this;
+    }
+
+    /**
+     * Whether the current body should be sent as HTML: the declared format (setIsHtml()) if any,
+     * otherwise a guess that only looks at the very start of the body. A tag written anywhere else
+     * in the body (for example by a visitor filling a text field) never triggers it.
+     */
+    protected function isHtmlBody(): bool
+    {
+        if ($this->isHtml !== null) {
+            return $this->isHtml;
+        }
+
+        return preg_match('/\A\s*<(?:!doctype\s+html|html|body)\b/i', (string)$this->body) === 1;
     }
 
     /** @inheritdoc */
