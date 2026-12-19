@@ -24,6 +24,9 @@
     "wonderwp/dependency-injection": "dev-feature/php_8",
     "wonderwp/http-foundation": "dev-feature/increase_http_foundation_lib_version"
   },
+  "suggest": {
+    "mandrill/mandrill": "Required by Gateways\\MandrillMailer (abandoned upstream: consider mailchimp/transactional)"
+  },
   "autoload": {
     "psr-4": {
       "WonderWp\\Component\\Mailing\\": "src"
